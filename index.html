@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Biston-Brillette | Assemblage</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="logo.png">
+    <meta name="theme-color" content="#b12033">
+</head>
+<body>
+
+<header>
+    <img id="appLogo" class="logo-svg" src="logo.png" alt="Logo">
+    <span id="appChateauName" class="subtitle">Assistant de chai</span>
+</header>
+
+<div class="tabs">
+    <button class="tab-button active" onclick="switchTab('assemblage', this)">Assemblage</button>
+    <button class="tab-button" onclick="switchTab('so2', this)">Volumes & produits oeno</button>
+    <button class="tab-button" onclick="switchTab('calc', this)">Calculatrice</button>
+    <button class="tab-button" onclick="switchTab('settings', this)">Réglages</button>
+</div>
+
+<div id="tab_assemblage" class="tab-panel active">
+<div class="card">
+    <div class="config-row">
+        <div class="config-block" style="grid-column: span 2;">
+            <label for="lotName">Nom du Lot / Suivi</label>
+            <input id="lotName" type="text" placeholder="Ex: Assemblage Cuvée Prestige 2024" style="text-align: left;">
+        </div>
+    </div>
+    <div class="config-row">
+        <div class="config-block">
+            <div class="config-title">Source</div>
+            <label for="nbOrig">Nombre de cuves</label>
+            <input id="nbOrig" type="number" inputmode="numeric" value="3" min="1" onchange="genererOrigines()">
+        </div>
+        <div class="config-block">
+            <div class="config-title">Cible</div>
+            <label for="nbDest">Nombre de cuves</label>
+            <input id="nbDest" type="number" inputmode="numeric" value="3" min="1" onchange="genererDestinations()">
+        </div>
+    </div>
+</div>
+
+<h2>Origines (Vin disponible)</h2>
+<div id="origines" class="cuves-container"></div>
+
+<h2>Destinations (Pompage prévu)</h2>
+<div id="destinations" class="cuves-container"></div>
+
+<div id="alerteZone"></div>
+<div id="result"></div>
+
+<div id="graph-wrapper" style="display:none;">
+    <h2 style="margin-top:0; color:white;">Visualisation du remplissage</h2>
+    <canvas id="graphique"></canvas>
+</div>
+</div>
+
+<!-- Barre d'actions fixe -->
+<div class="sticky-actions" id="stickyActions">
+    <button onclick="calculer()">Calculer le plan</button>
+    <button class="secondary" onclick="sauvegarderLot()">💾 Sauver</button>
+    <button class="secondary" onclick="exportPDF()">📄 PDF</button>
+    <button class="secondary" onclick="shareResults()">🔗 Partager</button>
+</div>
+
+<div id="tab_so2" class="tab-panel">
+    <div class="card">
+        <h2>Volumes & produits oeno</h2>
+        <div class="row">
+            <div>
+                <label for="numCuve">Numéro de la cuve</label>
+                <select id="numCuve" onchange="calculerToutSO2()" style="width:100%; background-color: var(--bg-input); color: white; padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); font-weight: bold;"></select>
+            </div>
+            <div>
+                <label for="hauteurReglet">Jauge (cm) <span style="font-size:0.85rem; display:block; color:#888;">(laisser vide si pleine)</span></label>
+                <input id="hauteurReglet" type="number" inputmode="numeric" placeholder="Pleine" oninput="calculerToutSO2()">
+            </div>
+        </div>
+        <div class="row">
+            <div>
+                <label for="doseSO2">Dose SO₂ (g/hl)</label>
+                <input id="doseSO2" type="number" inputmode="decimal" step="0.1" value="5" oninput="calculerToutSO2()">
+            </div>
+        </div>
+        <div class="row">
+            <div>
+                <label for="concentrationSO2">Concentration du produit</label>
+                <select id="concentrationSO2" onchange="calculerToutSO2()" style="width:100%; background-color: var(--bg-input); color: white; padding: 14px; border-radius: 8px; border: 1px solid var(--border-color); font-weight: bold;">
+                    <option value="10" selected>SO₂ liquide 10 %</option>
+                    <option value="18">SO₂ liquide 18 %</option>
+                </select>
+            </div>
+        </div>
+        <div class="checkbox-container">
+            <input type="checkbox" id="checkManuel" onchange="toggleManuel()">
+            <label for="checkManuel">Modifier le volume manuellement</label>
+        </div>
+        <div class="row" id="rowManuel" style="display:none;">
+            <div>
+                <label for="volumeManuel">Entrer le volume précis (hl)</label>
+                <input id="volumeManuel" type="number" inputmode="decimal" step="0.01" value="20" oninput="calculerToutSO2()">
+            </div>
+        </div>
+        <div class="result-box">
+            <span class="result-title">VOLUME DE VIN RETENU</span>
+            <div id="volumeResult" class="result-value">0.00 hl</div>
+            <div id="infoCuve" class="info-cuve">--</div>
+        </div>
+        <div class="product-list" id="productList"></div>
+        <div class="product-controls">
+            <button type="button" class="secondary" onclick="ajouterProduit()">Ajouter un produit</button>
+        </div>
+        <div class="result-box so2">
+            <span class="result-title" style="color: #ffcbd6;">VOLUME DE SO₂ À AJOUTER</span>
+            <div id="so2Result" class="result-value" style="color: #fff;">0.00 L</div>
+        </div>
+        <div class="products-summary" id="productsSummary">Aucun produit ajouté.</div>
+    </div>
+</div>
+
+<div id="tab_calc" class="tab-panel">
+    <div class="card" style="max-width: 450px; margin: 0 auto; padding: 20px;">
+        <div id="calcDisplay" class="calc-display">
+            <div id="calcHistory" style="font-size: 1.1rem; color: #888; min-height: 1.4rem;"></div>
+            <div id="calcCurrent" style="font-size: 2.2rem; font-weight: bold;">0</div>
+        </div>
+        <div class="calc-grid">
+            <button class="calc-btn danger" onclick="calcAction('CLS')">CLS</button>
+            <button class="calc-btn op" onclick="calcAction('/')">÷</button>
+            <button class="calc-btn op" onclick="calcAction('*')">×</button>
+            <button class="calc-btn op" onclick="calcAction('-')">-</button>
+            
+            <button class="calc-btn" onclick="calcAction('7')">7</button>
+            <button class="calc-btn" onclick="calcAction('8')">8</button>
+            <button class="calc-btn" onclick="calcAction('9')">9</button>
+            <button class="calc-btn op" onclick="calcAction('+')">+</button>
+            
+            <button class="calc-btn" onclick="calcAction('4')">4</button>
+            <button class="calc-btn" onclick="calcAction('5')">5</button>
+            <button class="calc-btn" onclick="calcAction('6')">6</button>
+            <button class="calc-btn equal" onclick="calcAction('=')">=</button>
+            
+            <button class="calc-btn" onclick="calcAction('1')">1</button>
+            <button class="calc-btn" onclick="calcAction('2')">2</button>
+            <button class="calc-btn" onclick="calcAction('3')">3</button>
+            <button class="calc-btn" onclick="calcAction('0')">0</button>
+            
+            <button class="calc-btn" style="grid-column: span 4;" onclick="calcAction(',')">,</button>
+        </div>
+    </div>
+</div>
+
+<div id="tab_settings" class="tab-panel">
+    <div class="card">
+        <h2>Identité du domaine</h2>
+        <div class="config-row">
+            <div class="config-block" style="grid-column: span 2;">
+                <label>Nom du domaine / Château</label>
+                <input id="setDomainName" type="text" placeholder="Château Biston-Brillette" oninput="saveDomainSettings()">
+            </div>
+        </div>
+        <div class="parameter-row">
+            <div class="parameter-label">Logo (PNG/JPG)</div>
+            <div style="display:flex; gap:15px; align-items:center;">
+                <div style="width:60px; height:60px; background:#000; border-radius:8px; display:flex; align-items:center; justify-content:center; border:1px solid var(--border-color);">
+                    <img id="previewLogo" src="logo.png" style="max-width:100%; max-height:100%; object-fit:contain;">
+                </div>
+                <button class="secondary" onclick="document.getElementById('logoInput').click()" style="padding:8px 12px; font-size:0.8rem;">Changer le logo</button>
+                <input type="file" id="logoInput" style="display:none" accept="image/*" onchange="handleLogoUpload(event)">
+            </div>
+            <p style="font-size:0.7rem; color:var(--text-muted); margin-top:8px;">Format recommandé : PNG transparent, max 500 Ko.</p>
+        </div>
+    </div>
+
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+            <h2>Gestion du parc de cuves</h2>
+        </div>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px;">
+            Configurez ici les caractéristiques techniques de vos cuves pour des calculs précis.
+        </p>
+        
+        <div id="settingsGrid" class="settings-grid">
+            <!-- Les cuves seront générées ici par JS -->
+            <button class="add-tank-btn" onclick="openTankModal()">
+                <span style="font-size: 2rem;">+</span>
+                <span>Ajouter une nouvelle cuve</span>
+            </button>
+        </div>
+
+        <div class="card" style="margin-top: 30px; border-style: dashed; border-color: rgba(255,255,255,0.1);">
+            <h3>Maintenance & Sécurité</h3>
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 15px;">
+                Sauvegardez votre configuration ou restaurez les paramètres d'usine du Château Biston-Brillette.
+            </p>
+            <div class="settings-actions" style="flex-wrap: wrap;">
+                <button class="secondary" onclick="exportConfig()" style="flex: 1;">📤 Exporter (JSON)</button>
+                <button class="secondary" onclick="document.getElementById('importFile').click()" style="flex: 1;">📥 Importer</button>
+                <input type="file" id="importFile" style="display:none" onchange="importConfig(event)" accept=".json">
+                <button class="secondary" onclick="resetToFactoryDefaults()" style="flex: 1 1 100%; border-color: var(--danger); color: var(--danger);">♻️ Restaurer les valeurs par défaut</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal de configuration de cuve -->
+<div id="tankModal" class="modal">
+    <div class="modal-content">
+        <h2 id="modalTitle" style="margin-top:0;">Configurer la cuve</h2>
+        
+        <div class="tank-type-selector">
+            <div id="typeLinear" class="type-option active" onclick="selectTankType('linear')">
+                Cylindrique
+            </div>
+            <div id="typeConic" class="type-option" onclick="selectTankType('conic')">
+                Cylindro-conique
+            </div>
+        </div>
+
+        <div class="illustration-box">
+            <canvas id="tankIllustration" width="200" height="120"></canvas>
+        </div>
+
+        <div class="config-row">
+            <div class="config-block">
+                <label>N° cuve (calcul)</label>
+                <input id="setTankNum" type="number" placeholder="Ex: 5">
+            </div>
+            <div class="config-block">
+                <label>Nom affiché</label>
+                <input id="setTankName" type="text" placeholder="Ex: Cuve A">
+            </div>
+        </div>
+        <div class="config-row">
+            <div class="config-block" style="grid-column: span 2;">
+                <label>Capacité totale (hl)</label>
+                <input id="setTankCap" type="number" step="0.1" placeholder="121.5">
+            </div>
+        </div>
+
+        <div class="parameter-row">
+            <div class="parameter-label">
+                <span>Hauteur max jauge (cm)</span>
+                <button class="help-trigger" onclick="showPedagogicalHelp('maxH', event)">ⓘ</button>
+            </div>
+            <input id="setTankMaxH" type="number" placeholder="325">
+        </div>
+
+        <div class="parameter-row">
+            <div class="parameter-label">
+                <span>Volume sous le zéro (hl)</span>
+                <button class="help-trigger" onclick="showPedagogicalHelp('zero', event)">ⓘ</button>
+            </div>
+            <input id="setTankZero" type="number" step="0.01" placeholder="8.5">
+        </div>
+
+        <!-- Paramètres Cylindrique -->
+        <div id="paramsLinear">
+            <div class="parameter-row">
+                <div class="parameter-label">
+                    <span>Volume par cm (hl/cm)</span>
+                    <button class="help-trigger" onclick="showPedagogicalHelp('coef', event)">ⓘ</button>
+                </div>
+                <input id="setTankCoef" type="number" step="0.0001" placeholder="0.35">
+            </div>
+        </div>
+
+        <!-- Paramètres Conique -->
+        <div id="paramsConic" style="display:none;">
+            <div class="parameter-row">
+                <div class="parameter-label">
+                    <span>Hauteur de transition (cm)</span>
+                    <button class="help-trigger" onclick="showPedagogicalHelp('hBreak', event)">ⓘ</button>
+                </div>
+                <input id="setTankHBreak" type="number" placeholder="240">
+            </div>
+            <div class="parameter-row">
+                <div class="parameter-label">
+                    <span>Volume à transition (hl)</span>
+                    <button class="help-trigger" onclick="showPedagogicalHelp('vBreak', event)">ⓘ</button>
+                </div>
+                <input id="setTankVBreak" type="number" step="0.1" placeholder="119">
+            </div>
+            <div class="parameter-row">
+                <div class="parameter-label">
+                    <span>Vol/cm - partie droite</span>
+                    <button class="help-trigger" onclick="showPedagogicalHelp('coefBas', event)">ⓘ</button>
+                </div>
+                <input id="setTankCoefBas" type="number" step="0.0001" placeholder="0.4604">
+            </div>
+            <div class="parameter-row">
+                <div class="parameter-label">
+                    <span>Vol/cm - partie conique</span>
+                    <button class="help-trigger" onclick="showPedagogicalHelp('coefHaut', event)">ⓘ</button>
+                </div>
+                <input id="setTankCoefHaut" type="number" step="0.0001" placeholder="0.0294">
+            </div>
+        </div>
+
+        <div id="validationStatus" class="info-bubble" style="display:none; margin-top: 10px;"></div>
+
+        <div class="settings-actions">
+            <button class="secondary" onclick="closeTankModal()">Annuler</button>
+            <button id="saveTankBtn" onclick="saveTankSettings()">Enregistrer</button>
+        </div>
+    </div>
+</div>
+
+<script src="js/settings.js"></script>
+<script src="js/app.js"></script>
+</body>

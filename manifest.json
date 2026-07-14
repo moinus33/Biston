@@ -1,0 +1,22 @@
+{
+  "name": "Assistant de Chai",
+  "short_name": "Chai Assistant",
+  "description": "Assistant de chai pour l'assemblage et les calculs œnologiques",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#050202",
+  "theme_color": "#b12033",
+  "icons": [
+    {
+      "src": "logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
